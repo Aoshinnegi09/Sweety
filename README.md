@@ -11,17 +11,20 @@ The app records values; it does **not** interpret them, diagnose illness, or off
 - Four time slots: Morning (fasting), After breakfast, After lunch and After dinner.
 - Clear validation for missing values, integers outside 40–600 mg/dl, duplicate slots, a full day and future dates.
 - Daily report with all readings in meal order; month-to-date report; whole previous-month report. Each shows highest, lowest, average (one decimal in the UI) and count.
-- Responsive interface with a date selector, empty states, loading states, confirmation before deletion and error messages.
+- Responsive interface with day/month navigation, empty states, loading states, confirmation before deletion and error messages.
+- Reading history with inclusive date-range and time-slot filtering, server-side pagination, editing and deletion.
+- Export the selected daily, month-to-date or previous-month report's readings as CSV (date, time slot, glucose value). Exports do not contain user IDs or account information.
+- Daily-average chart with detailed tooltips showing the day's lowest and highest values and number of readings.
 
-**Bonuses included:** API pagination, daily-average trend chart, Docker Compose for PostgreSQL, React Testing Library tests, GitHub Actions workflow.
+**Bonuses included:** filtered history, CSV export, daily-average trend chart, optional full-stack Docker Compose, React Testing Library, Playwright/axe accessibility checks, and a GitHub Actions workflow.
 
 ## Screenshots
 
 ![Sweety overview showing a day's readings and month-to-date trend](docs/screenshots/overview.png)
 
-More screenshots: [Login](docs/screenshots/login.png) · [Add reading](docs/screenshots/add-reading.png) · [Edit reading](docs/screenshots/edit-reading.png) · [Reports](docs/screenshots/reports.png) · [Previous month](docs/screenshots/previous-month.png) · [Mobile](docs/screenshots/mobile.png).
+More screenshots: [Login](docs/screenshots/login.png) · [Add reading](docs/screenshots/add-reading.png) · [Edit reading](docs/screenshots/edit-reading.png) · [Reports](docs/screenshots/reports.png) · [Previous month](docs/screenshots/previous-month.png) · [Mobile](docs/screenshots/mobile.png) · [Reading history](docs/screenshots/history.png) · [Mobile history](docs/screenshots/history-mobile.png) · [CSV report](docs/screenshots/report-export.png).
 
-See [publishing instructions](docs/PUBLISH.md) for pushing the existing history to GitHub. See [the demo walkthrough](docs/DEMO.md) for a short screen-recording plan and [verification notes](docs/VERIFICATION.md) for the checks performed.
+See [upgrade instructions](docs/UPGRADE.md) if you already have a running Sweety installation. See [publishing instructions](docs/PUBLISH.md) for pushing the existing history to GitHub. See [the demo walkthrough](docs/DEMO.md) for a short screen-recording plan and [verification notes](docs/VERIFICATION.md) for the checks performed.
 
 ## Quick start
 
@@ -62,7 +65,7 @@ docker compose up -d db
 docker compose ps
 ```
 
-Wait for `db` to be healthy. The first startup creates both `sweety` and `sweety_test`. If port 5432 is already in use, stop the other PostgreSQL instance or change the Compose host port and the two database URLs in `.env`.
+Wait for `db` to be healthy. The first startup creates both `sweety` and `sweety_test`. The default Windows-friendly host port is **55433** (the container still uses 5432). Use `POSTGRES_HOST_PORT` and update both database URLs in `.env` if you need a different host port. The Compose project name stays `sweety` to preserve the existing named volume.
 
 **Without Docker:** create a database user and the two databases as a PostgreSQL administrator. Example with `psql`:
 
@@ -109,7 +112,20 @@ npm start
 
 Open [http://localhost:4000](http://localhost:4000). Express serves the built frontend and the API from one origin. For an HTTPS deployment, set `COOKIE_SECURE=true` and use a fresh secret and database. Do not seed demo credentials in a public deployment.
 
-### 4. Run tests
+### 4. Optional: run the entire app in Docker
+
+After creating `.env` with a random JWT secret, stop any local `npm run dev` session using port 4000. Start both services with a single command:
+
+```bash
+docker compose --profile app up --build -d
+docker compose --profile app ps
+```
+
+Open [http://localhost:4000](http://localhost:4000) once the app becomes healthy. The application container applies the database schema on startup and serves the built React app via Express. For **local demo use only**, optionally seed via `docker compose exec app npm run db:seed`. Stop with `docker compose --profile app down` (do not add `-v` unless you intend to delete the database volume).
+
+The app container uses the service hostname `db`, preventing the usual host/container localhost mix-up. Change `APP_HOST_PORT` only if the chosen local port is occupied. The example internal connection assumes a URL-safe local PostgreSQL password.
+
+### 5. Run tests
 
 ```bash
 npm test
@@ -122,7 +138,16 @@ npm run test:server
 npm run test:client
 ```
 
-GitHub Actions is configured to provision PostgreSQL 17, run the tests and build the React app on pushes and pull requests.
+For the reproducible browser tests, install Playwright Chromium once, then run:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+The browser suite builds the app, launches its own Express server on port 4178 and creates an independent random PostgreSQL schema in `TEST_DATABASE_URL`. It registers fictional test accounts, exercises the real API through the UI, checks the CSV contents, and runs axe-core accessibility scans against selected desktop and mobile pages. It never uses the running development app or its database. Test reports are in `playwright-report/` (ignored by Git). The schema is removed on graceful shutdown; a forced termination could leave an isolated test schema in the test database.
+
+GitHub Actions is configured to provision PostgreSQL 17, install Chromium, run unit/integration and browser tests, and verify the production build on pushes and pull requests. The hosted result must be checked after the public repository is published.
 
 ## How the reports work
 
@@ -140,18 +165,18 @@ The previous month is calculated from the first day of the selected month, inclu
 
 All API routes are prefixed with `/api`. JSON request bodies use `Content-Type: application/json`. Login and signup set an HttpOnly session cookie (7-day expiry); the browser includes it automatically.
 
-| Method | Endpoint                                  | Purpose                                     |
-| ------ | ----------------------------------------- | ------------------------------------------- |
-| GET    | /health                                   | Database connectivity                       |
-| POST   | /auth/register                            | Register with name, email, password         |
-| POST   | /auth/login                               | Log in with email, password                 |
-| POST   | /auth/logout                              | Clear session cookie; send `{}`             |
-| GET    | /auth/me                                  | Current account and server calendar date    |
-| GET    | /readings?date=2026-10-15&page=1&limit=20 | Private readings, optional date filter      |
-| POST   | /readings                                 | Add reading                                 |
-| PUT    | /readings/:id                             | Replace date, slot and value of own reading |
-| DELETE | /readings/:id                             | Delete own reading                          |
-| GET    | /reports?date=2026-10-15                  | All three reports                           |
+| Method | Endpoint                                  | Purpose                                                  |
+| ------ | ----------------------------------------- | -------------------------------------------------------- |
+| GET    | /health                                   | Database connectivity                                    |
+| POST   | /auth/register                            | Register with name, email, password                      |
+| POST   | /auth/login                               | Log in with email, password                              |
+| POST   | /auth/logout                              | Clear session cookie; send `{}`                          |
+| GET    | /auth/me                                  | Current account and server calendar date                 |
+| GET    | /readings?date=2026-10-15&page=1&limit=20 | Private readings, optional exact date/range/slot filters |
+| POST   | /readings                                 | Add reading                                              |
+| PUT    | /readings/:id                             | Replace date, slot and value of own reading              |
+| DELETE | /readings/:id                             | Delete own reading                                       |
+| GET    | /reports?date=2026-10-15                  | All three reports                                        |
 
 Reading request example:
 
@@ -173,7 +198,7 @@ Slot keys: `morning`, `breakfast`, `lunch`, `dinner`. API errors include a machi
 
 Typical status codes: 201 for creation, 200 for reads/updates, 204 for deletion/logout, 400 for invalid input, 401 for unauthenticated, 404 for missing or other-user records, 409 for conflicts, 429 for rate-limited auth requests.
 
-The readings endpoint defaults to 20 records, permits up to 100 per page, and returns `readings`, `page`, `limit`, and `total`.
+The readings endpoint defaults to 20 records, permits up to 100 per page, and returns `readings`, `page`, `limit`, and `total`. The history screen uses 10 per page. Filters can be combined: `GET /api/readings?from=2026-10-01&to=2026-10-15&slot=lunch&page=1&limit=10`. Date boundaries are inclusive; `date` is an alternative to `from`/`to`, and inverted ranges are rejected.
 
 ## Structure
 
@@ -188,6 +213,9 @@ Sweety/
 │   ├── scripts/           Database migration and seed
 │   ├── src/               Express app, validation, dates, readings
 │   └── test/              Domain and real PostgreSQL API tests
+├── e2e/                  Isolated Playwright and accessibility tests
+├── playwright.config.js
+├── Dockerfile
 ├── docs/screenshots/
 ├── .github/workflows/ci.yml
 ├── .env.example
@@ -195,17 +223,47 @@ Sweety/
 └── package.json
 ```
 
+### Architecture
+
+```mermaid
+flowchart LR
+  Browser["React: overview, history, reports"] -->|"Same-origin JSON + HttpOnly cookie"| Express["Express API"]
+  Express --> Auth["Verify user session"]
+  Auth --> Validate["Validate date, slot, value and filters"]
+  Validate --> Repository["Parameterized repository"]
+  Repository --> DB[("PostgreSQL 17")]
+  Repository --> Calculate["Report statistics"]
+  Calculate --> Express
+  Express -->|"Private data only"| Browser
+  Browser -->|"Selected report readings"| CSV["Local CSV download"]
+```
+
+The Vite proxy provides a single origin in development; in production Express serves the compiled React files and REST API. Report calculations use the authenticated user's rows; CSV generation uses that selected report response, with no additional data request.
+
 ### Data model
 
-```text
-users (1) ──────< readings (many)
-  id PK             id PK
-  name              user_id FK → users.id
-  email UNIQUE      reading_date DATE
-  password_hash     slot
-                    value INTEGER CHECK (40–600)
-                    UNIQUE (user_id, reading_date, slot)
+```mermaid
+erDiagram
+  USERS ||--o{ READINGS : owns
+  USERS {
+    integer id PK
+    text name
+    text email UK
+    text password_hash
+    timestamptz created_at
+  }
+  READINGS {
+    integer id PK
+    integer user_id FK
+    date reading_date
+    text slot
+    integer value
+    timestamptz created_at
+    timestamptz updated_at
+  }
 ```
+
+Composite uniqueness: `(user_id, reading_date, slot)`. The slot check establishes four allowed meal-relative slots; the integer value check enforces 40–600 mg/dl. The unique index also supports date/range filtering for a single user.
 
 The database constrains the allowed slots to exactly the four specified keys, and the unique constraint prevents duplicates. Together, these guarantee at most four readings per user per day, even if two requests arrive simultaneously. A fifth attempt on a full date gets the daily-limit message; a repeat on a partially filled date gets the duplicate-slot message. Updating an existing reading to its own slot is allowed.
 
@@ -220,12 +278,12 @@ All reading queries are parameterized and scoped using the user ID from a verifi
 - All users use one configured application time zone. The selected date must be valid and nonfuture, with supported years from 0002 onward.
 - Registration signs the user in immediately. The app keeps one session in a signed cookie; logout clears it in that browser. Tokens are not stored in a database.
 - Deleting a reading permanently removes it. There is no audit history because the brief does not request one.
-- The current React UI focuses on one day at a time; pagination is available at the API level.
-- Docker Compose runs PostgreSQL only. The Node/React processes run locally using npm scripts.
+- History filters do not change the selected report period. CSV export contains the selected period’s raw readings, while summary metrics are shown on screen.
+- Docker Compose defaults to PostgreSQL only; the opt-in `app` profile runs the built React/Express application, without automatically creating a public demo account.
 
 ### With more time
 
 - Add user-specific time zones, email verification, password reset and revocable server-side sessions.
 - Add HTTPS deployment configuration, structured audit logs, security review and regulated-data privacy controls before collecting any real patient data.
-- Add a paginated history screen, exportable reports, stronger accessibility checks and automated browser tests.
+- Add user preference settings, export summary totals alongside raw readings, a broader manual accessibility review, and cross-browser tests.
 - Doctor accounts, Redis caching, and background reminders are deferred to avoid unnecessary complexity.

@@ -17,3 +17,5 @@ Before recording, run the migration and seed commands and start the app. Use the
 - **How do you prevent access to another user's reading?** Authentication verifies the session cookie and loads its user. Every data operation includes that user ID in the SQL WHERE clause; another account's ID returns 404.
 - **How is the average calculated?** Sum the actual readings in the selected range, divide by the count, and round once to one decimal. An empty range gives null statistics.
 - **Why no Redis or BullMQ?** The ranges contain at most about two months of readings, so the database query is small; extra infrastructure would complicate this assignment.
+
+For the enhanced version, show History (date/slot filters and pagination) and use Export CSV on the Reports page. Demonstrate that the selected report range controls the exported rows.

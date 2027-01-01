@@ -1,28 +1,27 @@
 # Verification
 
-Local verification was performed using Node.js 24.24.0 and a real PostgreSQL 17.12 instance. The screenshots use fictional seed data and a running Express API, not a frontend mock.
+Local verification used Node.js 24.24.0 and native PostgreSQL 17.12. Screenshots use fictional demo or browser-test readings from a real running API.
 
 | Check | Result |
 | --- | --- |
 | PostgreSQL schema migration and demo seed | Passed |
-| Backend tests (`node --test`) | 20 passed, 0 failed, 0 skipped (including the integration suite's parent test) |
-| React Testing Library form tests | 4 passed, 0 failed |
+| Backend tests (Node test runner) | 21 passed, 0 failed, 0 skipped (including integration parent test) |
+| Frontend unit/form tests (Vitest) | 7 passed, 0 failed |
 | Production React build | Passed |
-| Desktop Chromium smoke flow (1440px) | Passed |
-| Mobile Chromium smoke flow (390px) | Passed; no horizontal overflow in overview/reports |
+| Playwright end-to-end suite | 3 passed, 0 failed |
+| Axe WCAG 2.0/2.1 A and AA scans (6 selected states) | 0 violations detected |
 | npm dependency audit (including dev dependencies) | 0 vulnerabilities reported at verification time |
 
 ## Requirement coverage
 
-- Registration/login/logout; bcrypt hash verification; invalid credentials; private routes.
-- Add, view, update, delete; user ownership in SQL; cross-user attempts return 404.
-- Missing value, decimal, bounds (40 and 600 inclusive), invalid or future dates, invalid slots.
-- Duplicate slot and full-day conflict; concurrent insert returns one success and one conflict.
-- Daily reading order; inclusive daily/month-to-date/previous-month ranges; January and leap-year boundaries; one-decimal average; empty reports.
-- API pagination: stable ordering, count and invalid page values.
-- Frontend required/invalid/duplicate errors; corrected form submission; editing/canceling.
-- Browser workflow: login, selected-date report navigation, create/edit/delete, empty states, mobile navigation, logout, new account registration.
+- Registration, login, logout, bcrypt hash verification, invalid credentials, private routes and cross-account isolation.
+- Create, view, edit and delete; all required validation and the database constraints.
+- Concurrent duplicate inserts produce one success and one conflict.
+- Inclusive date ranges, ordered daily slots, one-decimal averages, leap years, January boundaries and empty reports.
+- History API: inclusive combined date-range and slot filters, stable ordering, page totals, invalid filters, ownership and pagination.
+- Frontend: reading form validation and correction, CSV output without account identifiers, month navigation and boundaries.
+- Browser scenarios: signup and login, create/edit/delete, invalid and duplicate values, report calculations, CSV downloaded content, privacy, history page filtering and navigation, responsive mobile layout and selected axe-core WCAG A/AA scans.
 
 ## Scope and limitations
 
-The database integration tests used native PostgreSQL, not a Docker container. The Compose configuration is supplied for easy setup but Docker itself was not available in the verification environment. The GitHub workflow is included; its hosted run must be checked after the repository is pushed. These tests are useful assignment checks, not a medical-data compliance or security certification.
+Tests use real PostgreSQL and Chromium, including a disposable schema for end-to-end tests. The optional full-stack Docker configuration is supplied and structurally checked, but Docker itself is not available in the verification environment, so container build and startup still need to be tested on a Docker-enabled computer. The GitHub Actions workflow is configured; its hosted results can only be verified after the public repository is pushed. Automated accessibility tests cover selected UI states, not a complete manual accessibility audit. These are educational assignment checks, not a medical-data compliance or security certification.
