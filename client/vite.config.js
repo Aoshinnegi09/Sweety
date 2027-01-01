@@ -9,7 +9,12 @@ export default defineConfig(({ mode }) => {
     root,
     plugins: [react()],
     server: { port: 5173, proxy: { '/api': 'http://localhost:' + (env.PORT || '4000') } },
-    build: { outDir: 'dist' },
+    build: {
+      outDir: 'dist',
+      rollupOptions: {
+        output: { manualChunks: { charts: ['recharts'] } }
+      }
+    },
     test: { environment: 'jsdom', setupFiles: ['./test/setup.js'], include: ['test/*.test.jsx'] }
   };
 });

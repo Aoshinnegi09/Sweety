@@ -1,6 +1,6 @@
 import { ApiError, SLOT_LABELS } from './validation.js';
 
-const columns = "id, reading_date::text AS date, slot, value";
+const columns = 'id, reading_date::text AS date, slot, value';
 const slotOrder = "array_position(ARRAY['morning','breakfast','lunch','dinner']::text[], slot)";
 
 export function readingsRepository(pool) {
@@ -9,8 +9,14 @@ export function readingsRepository(pool) {
       'SELECT slot FROM readings WHERE user_id = $1 AND reading_date = $2 AND ($3::integer IS NULL OR id <> $3)',
       [userId, reading.date, editingId]
     );
-    if (rows.length >= 4) return new ApiError(409, 'You can add only 4 readings per day.', 'DAILY_LIMIT', 'slot');
-    return new ApiError(409, `You already have an ${SLOT_LABELS[reading.slot]} reading for this date.`, 'DUPLICATE_SLOT', 'slot');
+    if (rows.length >= 4)
+      return new ApiError(409, 'You can add only 4 readings per day.', 'DAILY_LIMIT', 'slot');
+    return new ApiError(
+      409,
+      `You already have ${reading.slot === 'morning' ? 'a' : 'an'} ${SLOT_LABELS[reading.slot]} reading for this date.`,
+      'DUPLICATE_SLOT',
+      'slot'
+    );
   }
   return {
     async list(userId, { date, page, limit }) {
@@ -31,7 +37,8 @@ export function readingsRepository(pool) {
         );
         return rows[0];
       } catch (error) {
-        if (error.code === '23505' && error.constraint === 'readings_user_date_slot_key') throw await conflict(userId, reading);
+        if (error.code === '23505' && error.constraint === 'readings_user_date_slot_key')
+          throw await conflict(userId, reading);
         throw error;
       }
     },
@@ -44,12 +51,16 @@ export function readingsRepository(pool) {
         if (!rows.length) throw new ApiError(404, 'Reading not found.', 'NOT_FOUND');
         return rows[0];
       } catch (error) {
-        if (error.code === '23505' && error.constraint === 'readings_user_date_slot_key') throw await conflict(userId, reading, id);
+        if (error.code === '23505' && error.constraint === 'readings_user_date_slot_key')
+          throw await conflict(userId, reading, id);
         throw error;
       }
     },
     async remove(userId, id) {
-      const result = await pool.query('DELETE FROM readings WHERE id=$1 AND user_id=$2', [id, userId]);
+      const result = await pool.query('DELETE FROM readings WHERE id=$1 AND user_id=$2', [
+        id,
+        userId
+      ]);
       if (!result.rowCount) throw new ApiError(404, 'Reading not found.', 'NOT_FOUND');
     },
     async range(userId, start, end) {
@@ -63,11 +74,13 @@ export function readingsRepository(pool) {
 }
 
 export function summarize(readings) {
-  const values = readings.map(r => r.value);
+  const values = readings.map((r) => r.value);
   return {
     count: values.length,
     highest: values.length ? Math.max(...values) : null,
     lowest: values.length ? Math.min(...values) : null,
-    average: values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 10) / 10 : null
+    average: values.length
+      ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10
+      : null
   };
 }

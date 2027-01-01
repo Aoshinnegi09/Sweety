@@ -6,7 +6,9 @@ export const SLOTS = [
 ];
 
 export function formatDate(date, options = { day: 'numeric', month: 'long', year: 'numeric' }) {
-  return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+  return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(
+    new Date(date + 'T00:00:00Z')
+  );
 }
 
 export function shiftDate(date, days) {
@@ -17,6 +19,7 @@ export function shiftDate(date, days) {
 
 export function rangeLabel(start, end) {
   if (start === end) return formatDate(start);
-  if (start.slice(0, 7) === end.slice(0, 7)) return start.slice(8).replace(/^0/, '') + '–' + formatDate(end);
+  if (start.slice(0, 7) === end.slice(0, 7))
+    return start.slice(8).replace(/^0/, '') + '–' + formatDate(end);
   return formatDate(start) + ' – ' + formatDate(end);
 }

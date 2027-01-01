@@ -23,7 +23,10 @@ try {
     const insertDay = async (date, index, count) => {
       for (let s = 0; s < count; s++) {
         const value = [103, 142, 128, 151][s] + ((index * 11 + s * 5) % 29) - 14;
-        await client.query('INSERT INTO readings (user_id,reading_date,slot,value) VALUES ($1,$2,$3,$4)', [rows[0].id, date, slots[s], value]);
+        await client.query(
+          'INSERT INTO readings (user_id,reading_date,slot,value) VALUES ($1,$2,$3,$4)',
+          [rows[0].id, date, slots[s], value]
+        );
       }
     };
     const date = new Date(monthly.start + 'T00:00:00Z');
@@ -37,9 +40,14 @@ try {
       index++;
     }
     await client.query('COMMIT');
-    console.log('Demo user and fictional readings created. Login: demo@sweety.example / SweetyDemo123!');
+    console.log(
+      'Demo user and fictional readings created. Login: demo@sweety.example / SweetyDemo123!'
+    );
   }
 } catch (error) {
   await client.query('ROLLBACK');
   throw error;
-} finally { client.release(); await pool.end(); }
+} finally {
+  client.release();
+  await pool.end();
+}
