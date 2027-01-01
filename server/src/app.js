@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { todayIn, reportRanges } from './dates.js';
-import { ApiError, validateAuth, validateReading, validDate, positiveInt } from './validation.js';
+import { ApiError, validateAuth, validateReading, validateReadingFilters, validDate, positiveInt } from './validation.js';
 import { readingsRepository, summarize } from './readings.js';
 
 const COOKIE = 'sweety_session';
@@ -133,10 +133,10 @@ export function createApp(pool, config, { authLimit = 30 } = {}) {
   );
 
   app.get('/api/readings', requireUser, async (req, res) => {
-    const date = req.query.date === undefined ? undefined : validDate(req.query.date, today());
+    const filters = validateReadingFilters(req.query, today());
     const page = positiveInt(req.query.page, 1, 1000000, 'page');
     const limit = positiveInt(req.query.limit, 20, 100, 'limit');
-    res.json(await repo.list(req.user.id, { date, page, limit }));
+    res.json(await repo.list(req.user.id, { ...filters, page, limit }));
   });
   app.post('/api/readings', requireUser, async (req, res) => {
     res.status(201).json(await repo.create(req.user.id, validateReading(req.body, today())));

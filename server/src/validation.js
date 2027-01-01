@@ -91,3 +91,21 @@ export function positiveInt(value, fallback, max, field) {
   }
   return Number(value);
 }
+
+// Keep the original exact-date filter while allowing a date range and meal slot.
+export function validateReadingFilters(query, today) {
+  const date = query.date === undefined ? undefined : validDate(query.date, today);
+  const from = query.from === undefined ? undefined : validDate(query.from, today);
+  const to = query.to === undefined ? undefined : validDate(query.to, today);
+  const slot = query.slot;
+  if (date && (from || to)) {
+    throw new ApiError(400, 'Use either an exact date or a date range.', 'INVALID_DATE_RANGE', 'date');
+  }
+  if (from && to && from > to) {
+    throw new ApiError(400, 'Start date cannot be after end date.', 'INVALID_DATE_RANGE', 'from');
+  }
+  if (slot !== undefined && (typeof slot !== 'string' || !Object.hasOwn(SLOT_LABELS, slot))) {
+    throw new ApiError(400, 'Please select a valid time slot.', 'INVALID_SLOT', 'slot');
+  }
+  return { date, from, to, slot };
+}

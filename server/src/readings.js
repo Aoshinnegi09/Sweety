@@ -19,11 +19,24 @@ export function readingsRepository(pool) {
     );
   }
   return {
-    async list(userId, { date, page, limit }) {
-      const args = [userId, date || null];
-      const where = 'WHERE user_id = $1 AND ($2::date IS NULL OR reading_date = $2)';
+    async list(userId, { date, from, to, slot, page, limit }) {
+      const args = [userId];
+      const predicates = ['user_id = $1'];
+      // Only fixed column names/operators are used in SQL; all user input is parameterized.
+      for (const [value, predicate] of [
+        [date, 'reading_date ='],
+        [from, 'reading_date >='],
+        [to, 'reading_date <='],
+        [slot, 'slot =']
+      ]) {
+        if (value !== undefined) {
+          args.push(value);
+          predicates.push(predicate + ' $' + args.length);
+        }
+      }
+      const where = 'WHERE ' + predicates.join(' AND ');
       const { rows } = await pool.query(
-        `SELECT ${columns} FROM readings ${where} ORDER BY reading_date DESC, ${slotOrder} LIMIT $3 OFFSET $4`,
+        `SELECT ${columns} FROM readings ${where} ORDER BY reading_date DESC, ${slotOrder} LIMIT $${args.length + 1} OFFSET $${args.length + 2}`,
         [...args, limit, (page - 1) * limit]
       );
       const count = await pool.query(`SELECT count(*)::int AS total FROM readings ${where}`, args);
