@@ -1,3 +1,4 @@
+name: sweety
 services:
   db:
     image: postgres:17-alpine
@@ -6,7 +7,7 @@ services:
       POSTGRES_USER: sweety
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sweety_local}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-55433}:5432"
     volumes:
       - sweety_data:/var/lib/postgresql/data
       - ./server/scripts/create-test-db.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
@@ -15,5 +16,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  app:
+    profiles: ["app"]
+    build: .
+    environment:
+      DATABASE_URL: postgresql://sweety:${POSTGRES_PASSWORD:-sweety_local}@db:5432/sweety
+      JWT_SECRET: ${JWT_SECRET:-}
+      PORT: 4000
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-4000}:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 volumes:
   sweety_data:
