@@ -23,3 +23,15 @@ export function rangeLabel(start, end) {
     return start.slice(8).replace(/^0/, '') + '–' + formatDate(end);
   return formatDate(start) + ' – ' + formatDate(end);
 }
+
+// Clamp to the last valid day instead of allowing Date to roll into the following month.
+export function shiftMonth(date, months, today) {
+  const day = Number(date.slice(8));
+  const target = new Date(date.slice(0, 7) + '-01T00:00:00Z');
+  target.setUTCMonth(target.getUTCMonth() + months);
+  const last = new Date(target);
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  target.setUTCDate(Math.min(day, last.getUTCDate()));
+  const result = target.toISOString().slice(0, 10);
+  return result > today ? today : result;
+}

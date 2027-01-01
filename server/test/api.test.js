@@ -185,6 +185,39 @@ test(
       await alice.delete('/api/readings/' + first.id).expect(404);
       assert.equal((await alice.get('/api/reports?date=2024-03-15')).body.daily.count, 3);
     });
+    await t.test(
+      'history filters are inclusive, paginated and scoped to the current account',
+      async () => {
+        const { body } = await alice
+          .get('/api/readings?from=2024-02-01&to=2024-03-15&slot=lunch&page=1&limit=1')
+          .expect(200);
+        assert.equal(body.total, 2);
+        assert.equal(body.readings.length, 1);
+        assert.equal(body.readings[0].date, '2024-03-15');
+        assert.equal(body.readings[0].slot, 'lunch');
+        const another = (
+          await alice
+            .get('/api/readings?from=2024-02-01&to=2024-03-15&slot=lunch&page=2&limit=1')
+            .expect(200)
+        ).body;
+        assert.equal(another.readings[0].date, '2024-02-29');
+        assert.equal(
+          (await bob.get('/api/readings?from=2024-02-01&to=2024-03-15&slot=lunch').expect(200)).body
+            .total,
+          0
+        );
+        for (const query of [
+          'from=2024-03-15&to=2024-02-01',
+          'slot=snack',
+          'date=2024-03-15&from=2024-03-01',
+          'from=2024-02-30',
+          'to=9999-01-01',
+          'slot=lunch&slot=dinner',
+          'slot=' + encodeURIComponent("morning' OR 1=1")
+        ])
+          await alice.get('/api/readings?' + query).expect(400);
+      }
+    );
     await t.test('database constraints reject bypassed validation', async () => {
       const id = (await pool.query("SELECT id FROM users WHERE email='alice@example.com'")).rows[0]
         .id;

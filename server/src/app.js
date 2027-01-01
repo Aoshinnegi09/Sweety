@@ -7,7 +7,14 @@ import jwt from 'jsonwebtoken';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { todayIn, reportRanges } from './dates.js';
-import { ApiError, validateAuth, validateReading, validateReadingFilters, validDate, positiveInt } from './validation.js';
+import {
+  ApiError,
+  validateAuth,
+  validateReading,
+  validateReadingFilters,
+  validDate,
+  positiveInt
+} from './validation.js';
 import { readingsRepository, summarize } from './readings.js';
 
 const COOKIE = 'sweety_session';

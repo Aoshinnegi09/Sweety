@@ -4,7 +4,8 @@ import {
   ArrowUp,
   Hash,
   ChartNoAxesCombined,
-  CalendarDays
+  CalendarDays,
+  Download
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -16,6 +17,7 @@ import {
   CartesianGrid
 } from 'recharts';
 import { formatDate, rangeLabel, shiftDate } from './format.js';
+import { downloadReport } from './csv.js';
 
 const metrics = [
   { key: 'average', title: 'Average glucose', icon: Activity, tone: 'teal', unit: 'mg/dl' },
@@ -57,6 +59,9 @@ export function Trend({ report, label }) {
     const values = days.get(day);
     points.push({
       date: day,
+      count: values?.length || 0,
+      lowest: values ? Math.min(...values) : null,
+      highest: values ? Math.max(...values) : null,
       average: values
         ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10
         : null
@@ -95,19 +100,39 @@ export function Trend({ report, label }) {
                 tickFormatter={(d) => formatDate(d, { day: 'numeric', month: 'short' })}
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 11, fill: '#738079' }}
+                tick={{ fontSize: 11, fill: '#53695b' }}
                 minTickGap={22}
               />
               <YAxis
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 11, fill: '#738079' }}
+                tick={{ fontSize: 11, fill: '#53695b' }}
                 domain={[0, 'auto']}
               />
               <Tooltip
-                labelFormatter={(d) => formatDate(d)}
-                formatter={(v) => [v + ' mg/dl', 'Daily average']}
-                contentStyle={{ borderRadius: 12, borderColor: '#e1e6e2' }}
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length || !payload[0].payload.count) return null;
+                  const point = payload[0].payload;
+                  return (
+                    <div className="trend-tooltip">
+                      <strong>{formatDate(point.date)}</strong>
+                      <div>
+                        <span>Average</span>
+                        <b>{point.average.toFixed(1)} mg/dl</b>
+                      </div>
+                      <div>
+                        <span>Lowest / highest</span>
+                        <b>
+                          {point.lowest} / {point.highest}
+                        </b>
+                      </div>
+                      <div>
+                        <span>Readings</span>
+                        <b>{point.count}</b>
+                      </div>
+                    </div>
+                  );
+                }}
               />
               <Line
                 type="linear"
@@ -117,6 +142,7 @@ export function Trend({ report, label }) {
                 dot={{ r: 3, fill: '#378471', strokeWidth: 0 }}
                 activeDot={{ r: 5 }}
                 connectNulls={false}
+                isAnimationActive={false}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -147,9 +173,18 @@ export default function Reports({ data, period, setPeriod }) {
           </button>
         ))}
       </div>
-      <div className="range-caption">
-        <CalendarDays size={17} />
-        {rangeLabel(report.start, report.end)}
+      <div className="report-toolbar">
+        <div className="range-caption">
+          <CalendarDays size={17} />
+          {rangeLabel(report.start, report.end)}
+        </div>
+        <button
+          className="secondary export-button"
+          disabled={!report.count}
+          onClick={() => downloadReport(report)}
+        >
+          <Download size={17} /> Export CSV
+        </button>
       </div>
       <Metrics report={report} />
       {!report.count && (

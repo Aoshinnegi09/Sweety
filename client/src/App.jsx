@@ -5,6 +5,9 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  History as HistoryIcon,
   CircleHelp,
   Droplet,
   LayoutDashboard,
@@ -23,14 +26,26 @@ import {
 import Auth, { Brand } from './Auth.jsx';
 import ReadingForm from './ReadingForm.jsx';
 import Reports, { Metrics, Trend } from './Reports.jsx';
+import History from './History.jsx';
 import { request } from './api.js';
-import { formatDate, SLOTS, shiftDate, rangeLabel } from './format.js';
+import { formatDate, SLOTS, shiftDate, shiftMonth, rangeLabel } from './format.js';
 
 const icons = { morning: Sunrise, breakfast: Coffee, lunch: Sun, dinner: Moon };
 
-function DateControl({ selected, today, onChange }) {
+function DateControl({ selected, today, onChange, monthNavigation }) {
   return (
     <div className="date-control">
+      {monthNavigation && (
+        <button
+          className="icon-btn month-navigation"
+          aria-label="Go to previous calendar month"
+          title="Previous month"
+          disabled={selected.slice(0, 7) <= '0002-01'}
+          onClick={() => onChange(shiftMonth(selected, -1, today))}
+        >
+          <ChevronsLeft size={19} />
+        </button>
+      )}
       <button
         className="icon-btn"
         aria-label="Previous day"
@@ -61,6 +76,17 @@ function DateControl({ selected, today, onChange }) {
       >
         <ChevronRight size={19} />
       </button>
+      {monthNavigation && (
+        <button
+          className="icon-btn month-navigation"
+          aria-label="Go to next calendar month"
+          title="Next month"
+          disabled={selected.slice(0, 7) >= today.slice(0, 7)}
+          onClick={() => onChange(shiftMonth(selected, 1, today))}
+        >
+          <ChevronsRight size={19} />
+        </button>
+      )}
       {selected !== today && (
         <button className="text-button today-button" onClick={() => onChange(today)}>
           Today
@@ -82,7 +108,14 @@ function DailySlots({ report, onAdd, onEdit, onDelete }) {
         </div>
         <span className="count-pill">{report.count}/4 logged</span>
       </div>
-      <div className="progress-track" aria-label={report.count + ' of 4 readings recorded'}>
+      <div
+        className="progress-track"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={4}
+        aria-valuenow={report.count}
+        aria-label="Readings recorded"
+      >
         {SLOTS.map((s, i) => (
           <i key={s.id} className={i < report.count ? 'filled' : ''} />
         ))}
@@ -128,7 +161,11 @@ function DailySlots({ report, onAdd, onEdit, onDelete }) {
                   </div>
                 </>
               ) : (
-                <button className="add-slot" onClick={() => onAdd(s.id)}>
+                <button
+                  className="add-slot"
+                  aria-label={'Add ' + s.label}
+                  onClick={() => onAdd(s.id)}
+                >
                   <Plus size={16} /> Add
                 </button>
               )}
@@ -212,17 +249,20 @@ function Diary({ session, onLogout, onExpired }) {
   const [today, setToday] = useState(session.today);
 
   useEffect(() => {
+    if (page === 'history') return;
     const controller = new AbortController();
     setState({ data: null, error: '', loading: true });
     request('/reports?date=' + encodeURIComponent(selected), { signal: controller.signal })
-      .then((data) => setState({ data, error: '', loading: false }))
+      .then((data) => {
+        if (!controller.signal.aborted) setState({ data, error: '', loading: false });
+      })
       .catch((err) => {
         if (err.name === 'AbortError') return;
         if (err.status === 401) onExpired();
         else setState({ data: null, error: err.message, loading: false });
       });
     return () => controller.abort();
-  }, [selected, refresh, onExpired]);
+  }, [selected, refresh, onExpired, page]);
 
   // Recheck the server's calendar when returning to a tab after midnight.
   useEffect(() => {
@@ -247,6 +287,15 @@ function Diary({ session, onLogout, onExpired }) {
     const timer = setTimeout(() => setMessage(''), 3500);
     return () => clearTimeout(timer);
   }, [message]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setMenu(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menu]);
 
   const handleError = (err) => {
     if (err.status === 401) onExpired();
@@ -313,18 +362,27 @@ function Diary({ session, onLogout, onExpired }) {
             <X />
           </button>
         </div>
-        <nav aria-label="Main navigation">
+        <nav id="main-navigation" aria-label="Main navigation">
           <button
             onClick={() => navigate('dashboard')}
             className={page === 'dashboard' ? 'nav-active' : ''}
+            aria-current={page === 'dashboard' ? 'page' : undefined}
           >
             <LayoutDashboard size={20} /> Overview
           </button>
           <button
             onClick={() => navigate('reports')}
             className={page === 'reports' ? 'nav-active' : ''}
+            aria-current={page === 'reports' ? 'page' : undefined}
           >
             <Activity size={20} /> Reports
+          </button>
+          <button
+            onClick={() => navigate('history')}
+            className={page === 'history' ? 'nav-active' : ''}
+            aria-current={page === 'history' ? 'page' : undefined}
+          >
+            <HistoryIcon size={20} /> History
           </button>
         </nav>
         <div className="sidebar-bottom">
@@ -358,11 +416,13 @@ function Diary({ session, onLogout, onExpired }) {
             <button
               className="mobile-menu icon-btn"
               aria-label="Open navigation"
+              aria-expanded={menu}
+              aria-controls="main-navigation"
               onClick={() => setMenu(true)}
             >
               <Menu />
             </button>
-            <span>{page === 'dashboard' ? 'Overview' : 'Reports'}</span>
+            <span>{{ dashboard: 'Overview', reports: 'Reports', history: 'History' }[page]}</span>
           </div>
           <div className="account">
             <div className="avatar">{initials}</div>
@@ -375,11 +435,19 @@ function Diary({ session, onLogout, onExpired }) {
         <div className="content">
           <div className="page-heading">
             <div>
-              <h1>{page === 'dashboard' ? 'Hello, ' + firstName + '!' : 'Your reports'}</h1>
+              <h1>
+                {page === 'dashboard'
+                  ? 'Hello, ' + firstName + '!'
+                  : page === 'history'
+                    ? 'Reading history'
+                    : 'Your reports'}
+              </h1>
               <p className="muted">
                 {page === 'dashboard'
                   ? 'Here’s your glucose diary at a glance.'
-                  : 'Explore your readings across different time periods.'}
+                  : page === 'history'
+                    ? 'Find and manage your past glucose readings.'
+                    : 'Explore your readings across different time periods.'}
               </p>
             </div>
             <button
@@ -387,7 +455,7 @@ function Diary({ session, onLogout, onExpired }) {
               onClick={() =>
                 setForm({
                   slot:
-                    report?.daily.readings.length < 4
+                    page !== 'history' && report?.daily.readings.length < 4
                       ? SLOTS.find((s) => !report.daily.readings.some((r) => r.slot === s.id))?.id
                       : undefined
                 })
@@ -396,86 +464,105 @@ function Diary({ session, onLogout, onExpired }) {
               <Plus size={20} /> Add reading
             </button>
           </div>
-          <div className="date-row">
-            <div>
-              <h2>{formatDate(selected, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
-              <span className="muted date-year">
-                {formatDate(selected, { year: 'numeric' })}
-                {selected === today ? ' · Today' : ''}
-              </span>
-            </div>
-            <DateControl selected={selected} today={today} onChange={setSelected} />
-          </div>
-          {state.loading ? (
-            <div className="card loading" role="status">
-              Loading your readings…
-            </div>
-          ) : state.error ? (
-            <div className="card loading">
-              <p role="alert">{state.error}</p>
-              <button className="secondary" onClick={() => setRefresh((n) => n + 1)}>
-                Try again
-              </button>
-            </div>
-          ) : page === 'reports' ? (
-            <Reports data={report} period={reportPeriod} setPeriod={setReportPeriod} />
+          {page === 'history' ? (
+            <History
+              today={today}
+              refresh={refresh}
+              onExpired={onExpired}
+              onEdit={(reading) => setForm({ reading })}
+              onDelete={setDeleting}
+            />
           ) : (
             <>
-              <Metrics report={report.daily} />
-              <div className="dashboard-grid">
-                <DailySlots
-                  report={report.daily}
-                  onAdd={(slot) => setForm({ slot })}
-                  onEdit={(reading) => setForm({ reading })}
-                  onDelete={setDeleting}
+              <div className="date-row">
+                <div>
+                  <h2>
+                    {formatDate(selected, { weekday: 'long', month: 'long', day: 'numeric' })}
+                  </h2>
+                  <span className="muted date-year">
+                    {formatDate(selected, { year: 'numeric' })}
+                    {selected === today ? ' · Today' : ''}
+                  </span>
+                </div>
+                <DateControl
+                  selected={selected}
+                  today={today}
+                  onChange={setSelected}
+                  monthNavigation={page === 'reports'}
                 />
-                <section className="card monthly-card">
-                  <div className="section-head">
-                    <div>
-                      <h2>Month-to-date</h2>
-                      <p className="muted">
-                        {rangeLabel(report.monthToDate.start, report.monthToDate.end)}
-                      </p>
-                    </div>
-                    <span className="metric-icon teal">
-                      <Activity size={19} />
-                    </span>
-                  </div>
-                  <div className="month-main">
-                    <span>Average glucose</span>
-                    <strong>
-                      {report.monthToDate.average === null
-                        ? '—'
-                        : report.monthToDate.average.toFixed(1)}{' '}
-                      <small>mg/dl</small>
-                    </strong>
-                  </div>
-                  <div className="month-stats">
-                    <div>
-                      <span>Highest</span>
-                      <strong>{report.monthToDate.highest ?? '—'}</strong>
-                    </div>
-                    <div>
-                      <span>Lowest</span>
-                      <strong>{report.monthToDate.lowest ?? '—'}</strong>
-                    </div>
-                    <div>
-                      <span>Readings</span>
-                      <strong>{report.monthToDate.count}</strong>
-                    </div>
-                  </div>
-                  <button
-                    className="report-link"
-                    onClick={() => {
-                      setReportPeriod('monthToDate');
-                      navigate('reports');
-                    }}
-                  >
-                    View all reports <ArrowRight size={18} />
-                  </button>
-                </section>
               </div>
-              <Trend report={report.monthToDate} label="Month-to-date" />
+              {state.loading ? (
+                <div className="card loading" role="status">
+                  Loading your readings…
+                </div>
+              ) : state.error ? (
+                <div className="card loading">
+                  <p role="alert">{state.error}</p>
+                  <button className="secondary" onClick={() => setRefresh((n) => n + 1)}>
+                    Try again
+                  </button>
+                </div>
+              ) : page === 'reports' ? (
+                <Reports data={report} period={reportPeriod} setPeriod={setReportPeriod} />
+              ) : (
+                <>
+                  <Metrics report={report.daily} />
+                  <div className="dashboard-grid">
+                    <DailySlots
+                      report={report.daily}
+                      onAdd={(slot) => setForm({ slot })}
+                      onEdit={(reading) => setForm({ reading })}
+                      onDelete={setDeleting}
+                    />
+                    <section className="card monthly-card">
+                      <div className="section-head">
+                        <div>
+                          <h2>Month-to-date</h2>
+                          <p className="muted">
+                            {rangeLabel(report.monthToDate.start, report.monthToDate.end)}
+                          </p>
+                        </div>
+                        <span className="metric-icon teal">
+                          <Activity size={19} />
+                        </span>
+                      </div>
+                      <div className="month-main">
+                        <span>Average glucose</span>
+                        <strong>
+                          {report.monthToDate.average === null
+                            ? '—'
+                            : report.monthToDate.average.toFixed(1)}{' '}
+                          <small>mg/dl</small>
+                        </strong>
+                      </div>
+                      <div className="month-stats">
+                        <div>
+                          <span>Highest</span>
+                          <strong>{report.monthToDate.highest ?? '—'}</strong>
+                        </div>
+                        <div>
+                          <span>Lowest</span>
+                          <strong>{report.monthToDate.lowest ?? '—'}</strong>
+                        </div>
+                        <div>
+                          <span>Readings</span>
+                          <strong>{report.monthToDate.count}</strong>
+                        </div>
+                      </div>
+                      <button
+                        className="report-link"
+                        onClick={() => {
+                          setReportPeriod('monthToDate');
+                          navigate('reports');
+                        }}
+                      >
+                        View all reports <ArrowRight size={18} />
+                      </button>
+                    </section>
+                  </div>
+                  <Trend report={report.monthToDate} label="Month-to-date" />
+                </>
+              )}
             </>
           )}
           <footer className="footer">
@@ -488,7 +575,7 @@ function Diary({ session, onLogout, onExpired }) {
         <ReadingForm
           key={form.reading?.id || form.slot || 'new'}
           reading={form.reading}
-          initialDate={selected}
+          initialDate={page === 'history' ? today : selected}
           initialSlot={form.slot}
           today={today}
           onSave={save}

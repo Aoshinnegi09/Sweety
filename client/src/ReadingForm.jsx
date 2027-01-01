@@ -75,6 +75,7 @@ export default function ReadingForm({ reading, initialDate, initialSlot, today, 
             max={today}
             onChange={(e) => setDate(e.target.value)}
             aria-invalid={fieldError('date')}
+            aria-describedby={fieldError('date') ? 'reading-error' : undefined}
           />
           <label htmlFor="reading-slot">Time slot</label>
           <select
@@ -82,6 +83,7 @@ export default function ReadingForm({ reading, initialDate, initialSlot, today, 
             value={slot}
             onChange={(e) => setSlot(e.target.value)}
             aria-invalid={fieldError('slot')}
+            aria-describedby={fieldError('slot') ? 'reading-error' : undefined}
           >
             {SLOTS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -99,13 +101,16 @@ export default function ReadingForm({ reading, initialDate, initialSlot, today, 
               value={value}
               onChange={(e) => setValue(e.target.value)}
               aria-invalid={fieldError('value')}
+              aria-describedby={fieldError('value') ? 'reading-hint reading-error' : 'reading-hint'}
             />
             <span>mg/dl</span>
           </div>
-          <small className="muted">Whole number from 40 to 600 mg/dl.</small>
+          <small id="reading-hint" className="muted">
+            Whole number from 40 to 600 mg/dl.
+          </small>
         </div>
         {error && (
-          <p className="error" role="alert">
+          <p id="reading-error" className="error" role="alert">
             {error.message}
           </p>
         )}
