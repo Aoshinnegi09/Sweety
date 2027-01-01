@@ -1,5 +1,7 @@
 # Sweety
 
+[![Sweety CI](https://github.com/Aoshinnegi09/Sweety/actions/workflows/ci.yml/badge.svg)](https://github.com/Aoshinnegi09/Sweety/actions/workflows/ci.yml)
+
 A personal glucose diary for recording up to four blood glucose readings per day, with daily and monthly summaries. Built with React, Express and PostgreSQL.
 
 The app records values; it does **not** interpret them, diagnose illness, or offer treatment advice. The demo data is fictional.
@@ -303,3 +305,19 @@ AI-assisted development tools were used during the initial
 implementation of this project. I subsequently configured
 the application and verified its startup in my local Windows
 environment using Node.js, PostgreSQL and Docker.
+
+## Local Test Results
+
+Verified on Windows using Node.js 24.15.0,
+PostgreSQL and Playwright.
+
+| Verification            | Result                                  |
+| ----------------------- | --------------------------------------- |
+| Backend tests           | 21 passed (includes integration parent) |
+| Frontend tests          | 7 passed                                |
+| End-to-end tests        | 3 passed                                |
+| Failed or skipped tests | 0                                       |
+| npm audit               | 0 vulnerabilities reported              |
+| Production build        | Passed                                  |
+| Code formatting         | Passed                                  |
+| GitHub Actions          | Passed                                  |
