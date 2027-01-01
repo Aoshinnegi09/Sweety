@@ -296,3 +296,10 @@ All reading queries are parameterized and scoped using the user ID from a verifi
 -
 - The existing PostgreSQL database configuration was
 - reused to verify application startup.
+
+## Development Approach
+
+AI-assisted development tools were used during the initial
+implementation of this project. I subsequently configured
+the application and verified its startup in my local Windows
+environment using Node.js, PostgreSQL and Docker.
